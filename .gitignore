@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Environment
+.env
+*.env.local
+
+# Database files (SQLite)
+*.db
+*.sqlite
+*.sqlite3
+
+# Node
+node_modules/
+frontend/dist/
+frontend/build/
+
+# Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Temporary / upload artifacts
+backend/uploads/
+*.tmp
+
+# Test / coverage artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Whisper model cache (downloaded automatically, not committed)
+# ~/.cache/huggingface/ is outside the repo but noted here for clarity
+
+# Large test recordings — do not commit audio files
+*.mp3
+*.wav
+*.m4a
+*.mp4
+*.ogg
+*.flac

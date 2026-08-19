@@ -1,0 +1,11 @@
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+sqlalchemy==2.0.36
+python-dotenv==1.0.1
+pydantic-settings==2.6.1
+# Required for multipart/form-data file uploads (Phase 2)
+python-multipart==0.0.20
+# Phase 3 — Local ASR
+faster-whisper==1.1.1
+groq==1.6.0
+google-genai==2.18.1

@@ -1,0 +1,219 @@
+/*
+ * styles.css
+ *
+ * Global stylesheet for Meeting Summarizer.
+ *
+ * Design principle (SPEC.md §18):
+ *   - Clean spacing and readable typography.
+ *   - Clear section hierarchy.
+ *   - Responsive layout.
+ *   - No unnecessary animations or decorative features.
+ *   - No external CSS framework.
+ *
+ * Component-specific styles are added here as each component is implemented
+ * in Phase 7. The reset and base typography are established now.
+ */
+
+/* -------------------------------------------------------------------------
+   Reset
+------------------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* -------------------------------------------------------------------------
+   Base
+------------------------------------------------------------------------- */
+
+:root {
+  --color-background: #f8f9fa;
+  --color-surface:    #ffffff;
+  --color-border:     #dee2e6;
+  --color-text:       #212529;
+  --color-text-muted: #6c757d;
+  --color-primary:    #0d6efd;
+  --color-danger:     #dc3545;
+  --color-warning:    #fd7e14;
+  --color-success:    #198754;
+
+  --font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-size-base: 1rem;
+  --line-height-base: 1.6;
+
+  --spacing-xs:  0.25rem;
+  --spacing-sm:  0.5rem;
+  --spacing-md:  1rem;
+  --spacing-lg:  1.5rem;
+  --spacing-xl:  2rem;
+
+  --border-radius: 0.375rem;
+  --max-content-width: 860px;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  font-family: var(--font-family);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  color: var(--color-text);
+  background-color: var(--color-background);
+  padding: var(--spacing-xl) var(--spacing-md);
+}
+
+/* -------------------------------------------------------------------------
+   Layout
+------------------------------------------------------------------------- */
+
+.app-container {
+  max-width: var(--max-content-width);
+  margin: 0 auto;
+}
+
+.app-header {
+  margin-bottom: var(--spacing-xl);
+}
+
+.app-header h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.app-header p {
+  color: var(--color-text-muted);
+  margin-top: var(--spacing-xs);
+}
+
+/* -------------------------------------------------------------------------
+   Cards / sections
+------------------------------------------------------------------------- */
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius);
+  padding: var(--spacing-lg);
+  margin-bottom: var(--spacing-lg);
+}
+
+/* -------------------------------------------------------------------------
+   Typography helpers
+------------------------------------------------------------------------- */
+
+h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-bottom: var(--spacing-md);
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: var(--spacing-sm);
+}
+
+/* -------------------------------------------------------------------------
+   Placeholders — Phase 7 will add component-specific rules below this line.
+------------------------------------------------------------------------- */
+
+/* Component Styles */
+
+.btn {
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: none;
+  border-radius: var(--border-radius);
+  font-size: 1rem;
+  cursor: pointer;
+}
+.btn-primary {
+  background-color: var(--color-primary);
+  color: white;
+}
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.form-group {
+  margin-bottom: var(--spacing-md);
+}
+.error-message {
+  color: var(--color-danger);
+  margin-bottom: var(--spacing-sm);
+  background-color: #f8d7da;
+  padding: var(--spacing-sm);
+  border-radius: var(--border-radius);
+  border: 1px solid #f5c2c7;
+}
+.text-muted {
+  color: var(--color-text-muted);
+}
+.text-success {
+  color: var(--color-success);
+  font-weight: bold;
+}
+.text-warning {
+  color: var(--color-warning);
+  font-weight: bold;
+}
+.mt-md {
+  margin-top: var(--spacing-md);
+}
+.action-items-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.action-items-table th, .action-items-table td {
+  border: 1px solid var(--color-border);
+  padding: var(--spacing-sm);
+  text-align: left;
+}
+.action-items-table th {
+  background-color: var(--color-background);
+}
+.transcript-segments {
+  max-height: 400px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  padding: var(--spacing-sm);
+  border-radius: var(--border-radius);
+}
+.segment {
+  margin-bottom: var(--spacing-xs);
+  padding: var(--spacing-xs);
+}
+.segment-time {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  margin-right: var(--spacing-sm);
+  font-family: monospace;
+}
+.low-confidence {
+  background-color: #fff3cd;
+  border-left: 3px solid var(--color-warning);
+}
+.lc-indicator {
+  font-size: 0.75rem;
+  color: var(--color-warning);
+  font-weight: bold;
+}
+.verification-card.success {
+  border-left: 4px solid var(--color-success);
+}
+.verification-card.warning {
+  border-left: 4px solid var(--color-warning);
+}
+.flagged-items-list {
+  margin-top: var(--spacing-sm);
+  margin-left: var(--spacing-lg);
+}
+.flagged-items-list li {
+  margin-bottom: var(--spacing-sm);
+}
