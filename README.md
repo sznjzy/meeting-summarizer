@@ -140,4 +140,4 @@ Backend functionality is tested using `pytest`. The `tests/` directory contains:
 - **Local Deployment Only:** This project uses a SQLite database and local Vite server; it is not configured for production deployment.
 
 ## 16. Demo Video
-*(Insert link to demo video here)*
+<video src="demo/demo.mp4" controls="controls" style="max-width: 100%;"></video>
