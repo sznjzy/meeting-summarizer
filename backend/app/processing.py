@@ -92,7 +92,11 @@ async def run_processing_pipeline(meeting_id: int, audio_path: str, quality: str
         # ------------------------------------------------------------------
         # Stage 2 — LLM summary  (Phase 4)
         # ------------------------------------------------------------------
-        from app.prompts import SUMMARY_SYSTEM_PROMPT, SUMMARY_USER_PROMPT_TEMPLATE
+        from app.prompts import (
+            SUMMARY_SYSTEM_PROMPT,
+            SUMMARY_USER_PROMPT_TEMPLATE,
+            HIGH_QUALITY_SUMMARY_USER_PROMPT_TEMPLATE,
+        )
         from app.llm import generate_summary, generate_summary_chunked
 
         meeting.status = "summarizing"
@@ -100,19 +104,24 @@ async def run_processing_pipeline(meeting_id: int, audio_path: str, quality: str
         logger.info("Meeting %d: summarization stage started.", meeting_id)
 
         try:
-            # Improvement 3: annotate low-confidence segments inline so the LLM
-            # can hedge on unreliable portions of the transcript.
+            # Annotate low-confidence segments inline so the LLM can hedge.
             annotated_transcript = _annotate_low_confidence(
                 result["transcript_text"],
                 result["segments"],
                 result["low_confidence_segments"],
             )
 
+            # Choose prompt based on quality setting
+            prompt_template = (
+                HIGH_QUALITY_SUMMARY_USER_PROMPT_TEMPLATE
+                if quality == "high"
+                else SUMMARY_USER_PROMPT_TEMPLATE
+            )
+
             word_count = len(annotated_transcript.split())
             threshold = settings.chunk_threshold_words
 
             if word_count > threshold:
-                # Improvement 4: map-reduce chunked summarization for long meetings.
                 logger.info(
                     "Meeting %d: transcript has %d words (threshold=%d), using chunked summarization.",
                     meeting_id, word_count, threshold,
@@ -127,9 +136,7 @@ async def run_processing_pipeline(meeting_id: int, audio_path: str, quality: str
                     settings.chunk_overlap_words,
                 )
             else:
-                user_prompt = SUMMARY_USER_PROMPT_TEMPLATE.format(
-                    transcript_text=annotated_transcript
-                )
+                user_prompt = prompt_template.format(transcript_text=annotated_transcript)
                 summary_dict, provider = await loop.run_in_executor(
                     cpu_bound_executor, generate_summary, SUMMARY_SYSTEM_PROMPT, user_prompt, quality
                 )

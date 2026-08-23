@@ -100,6 +100,50 @@ Transcript:
 {transcript_text}
 \"\"\""""
 
+HIGH_QUALITY_SUMMARY_USER_PROMPT_TEMPLATE: str = """Analyze the following meeting transcript in detail.
+
+Return exactly this JSON structure (all fields required):
+
+{{
+  "meeting_title": "string",
+  "meeting_type": "string (e.g. planning, status update, retrospective, decision, brainstorm, kickoff)",
+  "sentiment": "string (e.g. constructive, tense, neutral, enthusiastic, cautious)",
+  "topics": ["string (3-5 high-level themes or keywords)"],
+  "key_discussion_points": ["string"],
+  "decisions": ["string"],
+  "action_items": [
+    {{
+      "task": "string",
+      "owner": "string or null",
+      "due_date": "string or null"
+    }}
+  ],
+  "open_questions": ["string"],
+  "next_steps": ["string (broader team or project follow-ups implied by the discussion, not just assigned tasks)"]
+}}
+
+Rules:
+
+1. meeting_type: classify what kind of meeting this was based on the content.
+2. sentiment: describe the overall tone and atmosphere of the meeting.
+3. topics: extract 3-5 high-level themes or keywords that represent the core subject matter of the meeting.
+4. Key discussion points are the main topics talked about (not necessarily decided upon).
+5. Decisions must be decisions actually made in the meeting.
+6. Action items must represent tasks actually assigned or explicitly committed to.
+7. next_steps: include implied follow-ups, dependencies, or broader recommendations even if not explicitly assigned to someone.
+8. Never invent an owner or deadline.
+9. If no owner is mentioned, use null. If no due date is mentioned, use null.
+10. Unresolved or ambiguous points belong in open_questions.
+11. Do not add information from outside the transcript.
+12. Segments marked [LOW CONFIDENCE] may be inaccurate — do not make strong claims based solely on them.
+13. Return only JSON. Do not wrap in markdown code fences.
+
+Transcript:
+
+\"\"\"
+{transcript_text}
+\"\"\""""
+
 SUMMARY_RETRY_INSTRUCTION: str = """Your previous response was malformed.
 Ensure you return ONLY valid JSON matching the exact schema requested, with no markdown formatting, text explanations, or trailing commas."""
 

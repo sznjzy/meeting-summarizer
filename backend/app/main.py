@@ -101,6 +101,7 @@ app.add_middleware(
 # API routes
 # ---------------------------------------------------------------------------
 
+from fastapi.staticfiles import StaticFiles
 from app.routes import (
     router,
     limiter,
@@ -109,6 +110,7 @@ from app.routes import (
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.include_router(router)
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 
 # ---------------------------------------------------------------------------

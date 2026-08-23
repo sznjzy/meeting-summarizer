@@ -6,11 +6,18 @@ A full-stack application that accepts meeting audio, transcribes it using faster
 ## 2. Features
 - Audio upload and local transcription (supports .mp3, .wav, .m4a)
 - Local transcription using `faster-whisper`
-- Structured meeting summary and action item generation
+- Structured meeting summary, action items, and topic extraction
 - Automatic LLM fallback from Groq to Gemini on provider failures
-- LLM verification pass to ground claims in the transcript
+- LLM verification pass to ground claims in the transcript (Verifies Action Items)
 - SQLite database to store meetings and results
-- Modern React UI for uploading and viewing results
+- Modern Brutalist React UI for uploading and viewing results
+- **Meeting History:** View all past processed meetings with status
+- **Shareable Permalinks:** Reload specific meeting results instantly via URL
+- **Embedded Audio Player:** Listen to the meeting while reading the transcript
+- **Markdown/TXT Export:** Instantly download the summary to your computer
+- **Meeting Stats:** Quick view of duration, word count, actions, and decisions
+- **Transcript Search:** Instantly filter transcript segments by keyword
+- **One-Click Copy:** Easily copy sections (Decisions, Action Items) to clipboard
 
 ## 3. Architecture / Processing Pipeline
 Audio → faster-whisper → Transcript → Groq → Gemini fallback → Structured Summary → LLM Verification → SQLite → React UI

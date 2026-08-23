@@ -42,6 +42,12 @@ class SummaryResult(BaseModel):
     action_items: list[ActionItem]
     open_questions: list[str]
 
+    # High-quality only fields (null when quality='fast')
+    sentiment: str | None = None          # e.g. "constructive", "tense", "neutral"
+    meeting_type: str | None = None       # e.g. "planning", "status update", "retrospective"
+    next_steps: list[str] | None = None   # broader follow-ups beyond assigned action items
+    topics: list[str] | None = None       # high-level themes/keywords
+
 
 class FlaggedItem(BaseModel):
     """A single verification finding from the grounding pass (SPEC.md §16)."""
