@@ -11,7 +11,6 @@ A full-stack application that accepts meeting audio, transcribes it using faster
 - LLM verification pass to ground claims in the transcript (Verifies Action Items)
 - SQLite database to store meetings and results
 - Modern Brutalist React UI for uploading and viewing results
-- **Meeting History:** View all past processed meetings with status
 - **Shareable Permalinks:** Reload specific meeting results instantly via URL
 - **Embedded Audio Player:** Listen to the meeting while reading the transcript
 - **Markdown/TXT Export:** Instantly download the summary to your computer

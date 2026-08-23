@@ -17,15 +17,12 @@ import "./styles.css";
 import UploadForm from "./components/UploadForm";
 import ProcessingStatus from "./components/ProcessingStatus";
 import ResultsView from "./components/ResultsView";
-import MeetingHistory from "./components/MeetingHistory";
 
 function App() {
   const [meetingId, setMeetingId] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isDone, setIsDone] = useState(false);
   const [processingConfig, setProcessingConfig] = useState({ quality: 'fast', duration: 0 });
-  const [showHistory, setShowHistory] = useState(false);
-
   useEffect(() => {
     // Basic routing for shareable permalink
     const params = new URLSearchParams(window.location.search);
@@ -35,13 +32,6 @@ function App() {
       setIsDone(true);
     }
   }, []);
-
-  const navigateToMeeting = (id) => {
-    setMeetingId(id);
-    setIsDone(true);
-    setShowHistory(false);
-    window.history.pushState({}, '', `/?id=${id}`);
-  };
 
   const resetToNew = () => {
     setMeetingId(null);
@@ -85,30 +75,12 @@ function App() {
       </header>
 
       <main>
-        {!isProcessing && !isDone && !showHistory && (
-          <>
-            <div style={{ marginBottom: 'var(--sp-lg)' }}>
-              <button className="btn" onClick={() => setShowHistory(true)}>
-                View History →
-              </button>
-            </div>
-            <UploadForm
-              onUploadStart={handleUploadStart}
-              onUploadSuccess={handleUploadSuccess}
-              onUploadError={handleUploadError}
-            />
-          </>
-        )}
-
-        {!isProcessing && !isDone && showHistory && (
-          <>
-            <div style={{ marginBottom: 'var(--sp-lg)' }}>
-              <button className="btn" onClick={() => setShowHistory(false)}>
-                ← Back to Upload
-              </button>
-            </div>
-            <MeetingHistory onSelectMeeting={navigateToMeeting} />
-          </>
+        {!isProcessing && !isDone && (
+          <UploadForm
+            onUploadStart={handleUploadStart}
+            onUploadSuccess={handleUploadSuccess}
+            onUploadError={handleUploadError}
+          />
         )}
 
         {isProcessing && meetingId && (
