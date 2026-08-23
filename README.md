@@ -5,12 +5,16 @@ A full-stack application that accepts meeting audio, transcribes it using faster
 
 ## 2. Features
 - Audio upload and local transcription (supports .mp3, .wav, .m4a)
+- **Selectable Quality Modes:** Choose between "Fast" (greedy decode, standard summary) and "Accurate" (beam search, detailed LLM insights).
 - Local transcription using `faster-whisper`
+- **Chunked Summarization:** Automatically handles very long meetings by recursively chunking the transcript.
+- **Low-Confidence Annotation:** Flags uncertain transcription segments to the LLM to prevent hallucinations.
 - Structured meeting summary, action items, and topic extraction
 - Automatic LLM fallback from Groq to Gemini on provider failures
 - LLM verification pass to ground claims in the transcript (Verifies Action Items)
 - SQLite database to store meetings and results
 - Modern Brutalist React UI for uploading and viewing results
+- **Real-time Processing Updates:** Live progress bar with estimated time remaining and stage indicators.
 - **Shareable Permalinks:** Reload specific meeting results instantly via URL
 - **Embedded Audio Player:** Listen to the meeting while reading the transcript
 - **Markdown/TXT Export:** Instantly download the summary to your computer
@@ -119,6 +123,7 @@ uvicorn app.main:app --reload --port 8000
 ## 11. LLM Architecture
 - **Groq is primary:** The application attempts to use Groq for all generations.
 - **Gemini is fallback:** If Groq fails due to provider-level errors (e.g., network, auth, rate limit), the application automatically falls back to Gemini.
+- **Chunked Summarization:** Handles arbitrarily long meetings by recursively chunking the transcript if it exceeds the maximum context window, merging intermediate summaries into a final coherent document.
 - **Retry Logic:** For malformed or invalid schema responses, the application uses retry logic with updated instructions rather than silently switching providers.
 
 ## 12. Verification / Grounding
