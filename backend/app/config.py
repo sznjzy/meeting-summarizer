@@ -27,9 +27,16 @@ class Settings(BaseSettings):
     # --- LLM ---
     groq_api_key: str = ""
     gemini_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-20b"
+    gemini_model: str = "gemini-3.6-flash"
 
     # --- Whisper ---
-    whisper_model_size: str = "small"
+    whisper_model_size: str = "base"
+    # beam_size=1 (greedy) is ~3x faster than beam_size=5 with minimal accuracy loss
+    # on clear speech. Raise to 3-5 for noisy or accented audio.
+    whisper_beam_size: int = 1
+    # Number of CPU threads for CTranslate2. 0 = use all available cores.
+    whisper_cpu_threads: int = 0
 
     # --- Database ---
     database_url: str = "sqlite:///./meetings.db"
@@ -39,6 +46,13 @@ class Settings(BaseSettings):
 
     # --- Transcription quality ---
     low_confidence_threshold: float = -0.8
+
+    # --- Chunked summarization ---
+    # Transcripts exceeding this word count are split into chunks before summarization.
+    # This prevents context-window overflow on long meetings (e.g., 1h+).
+    chunk_threshold_words: int = 6000
+    # Number of words to overlap between consecutive chunks to preserve context.
+    chunk_overlap_words: int = 150
 
     # --- CORS ---
     frontend_origin: str = "http://localhost:5173"

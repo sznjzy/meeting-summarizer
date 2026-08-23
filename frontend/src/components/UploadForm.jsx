@@ -1,10 +1,20 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { uploadMeeting } from '../api';
 
 export default function UploadForm({ onUploadStart, onUploadSuccess, onUploadError }) {
   const [file, setFile] = useState(null);
+  const [quality, setQuality] = useState('fast');
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState(null);
+  const audioUrlRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (audioUrlRef.current) {
+        URL.revokeObjectURL(audioUrlRef.current);
+      }
+    };
+  }, []);
 
   const handleFileChange = (e) => {
     setError(null);
@@ -31,17 +41,44 @@ export default function UploadForm({ onUploadStart, onUploadSuccess, onUploadErr
 
     setIsUploading(true);
     setError(null);
-    onUploadStart();
 
-    try {
-      const response = await uploadMeeting(file);
-      onUploadSuccess(response.meeting_id);
-    } catch (err) {
-      setError(err.message || "Failed to upload file. Please try again.");
-      onUploadError();
-    } finally {
-      setIsUploading(false);
-    }
+    // Get exact audio duration before uploading
+    const audioUrl = URL.createObjectURL(file);
+    audioUrlRef.current = audioUrl;
+    const audio = new Audio(audioUrl);
+    
+    audio.onloadedmetadata = async () => {
+      URL.revokeObjectURL(audioUrl);
+      audioUrlRef.current = null;
+      const duration = audio.duration;
+      onUploadStart({ quality, duration });
+
+      try {
+        const response = await uploadMeeting(file, quality);
+        onUploadSuccess(response.meeting_id);
+      } catch (err) {
+        setError(err.message || "Failed to upload file. Please try again.");
+        onUploadError();
+      } finally {
+        setIsUploading(false);
+      }
+    };
+    
+    // In case loading metadata fails, fallback to uploading immediately
+    audio.onerror = async () => {
+      URL.revokeObjectURL(audioUrl);
+      audioUrlRef.current = null;
+      onUploadStart({ quality, duration: 0 }); // Fallback
+      try {
+        const response = await uploadMeeting(file, quality);
+        onUploadSuccess(response.meeting_id);
+      } catch (err) {
+        setError(err.message || "Failed to upload file. Please try again.");
+        onUploadError();
+      } finally {
+        setIsUploading(false);
+      }
+    };
   };
 
   return (
@@ -57,6 +94,35 @@ export default function UploadForm({ onUploadStart, onUploadSuccess, onUploadErr
             className="file-input"
           />
         </div>
+        
+        <div className="form-group quality-group">
+          <label className="quality-label">Processing Quality:</label>
+          <div className="radio-options">
+            <label>
+              <input
+                type="radio"
+                name="quality"
+                value="fast"
+                checked={quality === 'fast'}
+                onChange={(e) => setQuality(e.target.value)}
+                disabled={isUploading}
+              />
+              Fast
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="quality"
+                value="high"
+                checked={quality === 'high'}
+                onChange={(e) => setQuality(e.target.value)}
+                disabled={isUploading}
+              />
+              Accurate
+            </label>
+          </div>
+        </div>
+
         {error && <div className="error-message">{error}</div>}
         <button
           type="submit"

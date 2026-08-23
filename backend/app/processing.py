@@ -17,16 +17,22 @@ Failure contract (SPEC.md §7):
 """
 
 import logging
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from app.db import SessionLocal
 from app.models import Meeting
 from app.transcription import TranscriptionError, transcribe
+from app.config import settings
 
 logger = logging.getLogger(__name__)
 
+# Dedicated thread pool for CPU-bound transcription and blocking LLM network calls.
+# This prevents starvation of the main FastAPI thread pool.
+cpu_bound_executor = ThreadPoolExecutor(max_workers=2)
 
-def run_processing_pipeline(meeting_id: int, audio_path: str) -> None:
+async def run_processing_pipeline(meeting_id: int, audio_path: str, quality: str = "fast") -> None:
     """
     Orchestrate all processing stages for a meeting.
 
@@ -36,6 +42,7 @@ def run_processing_pipeline(meeting_id: int, audio_path: str) -> None:
     Args:
         meeting_id: Primary key of the Meeting record to update.
         audio_path: Absolute path to the saved audio file on disk.
+        quality: Processing quality setting ("fast" or "high").
     """
     db = SessionLocal()
     meeting: Meeting | None = None
@@ -52,10 +59,11 @@ def run_processing_pipeline(meeting_id: int, audio_path: str) -> None:
         meeting.status = "transcribing"
         meeting.processing_started_at = datetime.now(timezone.utc)
         db.commit()
-        logger.info("Meeting %d: transcription stage started.", meeting_id)
+        logger.info("Meeting %d: transcription stage started. Quality: %s", meeting_id, quality)
 
         try:
-            result = transcribe(audio_path)
+            loop = asyncio.get_running_loop()
+            result = await loop.run_in_executor(cpu_bound_executor, transcribe, audio_path, quality)
         except TranscriptionError as exc:
             logger.warning("Meeting %d: transcription failed — %s", meeting_id, exc)
             _mark_failed(db, meeting, str(exc))
@@ -85,19 +93,47 @@ def run_processing_pipeline(meeting_id: int, audio_path: str) -> None:
         # Stage 2 — LLM summary  (Phase 4)
         # ------------------------------------------------------------------
         from app.prompts import SUMMARY_SYSTEM_PROMPT, SUMMARY_USER_PROMPT_TEMPLATE
-        from app.llm import generate_summary
+        from app.llm import generate_summary, generate_summary_chunked
 
         meeting.status = "summarizing"
         db.commit()
         logger.info("Meeting %d: summarization stage started.", meeting_id)
 
         try:
-            user_prompt = SUMMARY_USER_PROMPT_TEMPLATE.format(
-                transcript_text=result["transcript_text"]
+            # Improvement 3: annotate low-confidence segments inline so the LLM
+            # can hedge on unreliable portions of the transcript.
+            annotated_transcript = _annotate_low_confidence(
+                result["transcript_text"],
+                result["segments"],
+                result["low_confidence_segments"],
             )
-            summary_dict, provider = generate_summary(
-                SUMMARY_SYSTEM_PROMPT, user_prompt
-            )
+
+            word_count = len(annotated_transcript.split())
+            threshold = settings.chunk_threshold_words
+
+            if word_count > threshold:
+                # Improvement 4: map-reduce chunked summarization for long meetings.
+                logger.info(
+                    "Meeting %d: transcript has %d words (threshold=%d), using chunked summarization.",
+                    meeting_id, word_count, threshold,
+                )
+                summary_dict, provider = await loop.run_in_executor(
+                    cpu_bound_executor,
+                    generate_summary_chunked,
+                    SUMMARY_SYSTEM_PROMPT,
+                    annotated_transcript,
+                    quality,
+                    settings.chunk_threshold_words,
+                    settings.chunk_overlap_words,
+                )
+            else:
+                user_prompt = SUMMARY_USER_PROMPT_TEMPLATE.format(
+                    transcript_text=annotated_transcript
+                )
+                summary_dict, provider = await loop.run_in_executor(
+                    cpu_bound_executor, generate_summary, SUMMARY_SYSTEM_PROMPT, user_prompt, quality
+                )
+
             meeting.set_summary(summary_dict)
             meeting.llm_provider_used = provider
             db.commit()
@@ -121,8 +157,8 @@ def run_processing_pipeline(meeting_id: int, audio_path: str) -> None:
         logger.info("Meeting %d: verification stage started.", meeting_id)
 
         try:
-            verification_dict, verif_provider = verify_summary(
-                result["transcript_text"], summary_dict
+            verification_dict, verif_provider = await loop.run_in_executor(
+                cpu_bound_executor, verify_summary, result["transcript_text"], summary_dict, quality
             )
             meeting.set_verification(verification_dict)
             db.commit()
@@ -180,4 +216,35 @@ def _mark_failed(
         db.commit()
         logger.info("Meeting %d marked as failed: %s", meeting.id, message)
     except Exception:
-        logger.exception("Could not mark meeting %s as failed.", meeting.id)
+        logger.exception(
+            "Could not mark meeting %s as failed.", meeting.id
+        )
+
+
+def _annotate_low_confidence(
+    transcript_text: str,
+    segments: list[dict],
+    low_confidence_segments: list[dict],
+) -> str:
+    """
+    Annotate the transcript with [LOW CONFIDENCE] markers for segments that
+    have a low avg_logprob, so the LLM is aware they may be inaccurate.
+
+    If the segment list is empty or no low-confidence segments exist,
+    returns the original transcript text unchanged.
+    """
+    if not segments or not low_confidence_segments:
+        return transcript_text
+
+    # Build a set of start times for fast lookup
+    lc_starts = {round(seg["start"], 1) for seg in low_confidence_segments}
+
+    annotated_parts = []
+    for seg in segments:
+        text = seg.get("text", "").strip()
+        if round(seg.get("start", -1), 1) in lc_starts:
+            annotated_parts.append(f"[LOW CONFIDENCE: {text}]")
+        else:
+            annotated_parts.append(text)
+
+    return " ".join(annotated_parts)

@@ -66,14 +66,22 @@ def load_whisper_model(model_size: str) -> None:
         logger.info("FFmpeg detected: %s", shutil.which("ffmpeg"))
 
     logger.info(
-        "Loading Whisper model '%s' (device=cpu, compute_type=int8)…",
+        "Loading Whisper model '%s' (device=cpu, compute_type=int8, "
+        "beam_size=%d, cpu_threads=%d)…",
         model_size,
+        settings.whisper_beam_size,
+        settings.whisper_cpu_threads,
     )
 
     try:
         from faster_whisper import WhisperModel  # noqa: PLC0415
 
-        _model = WhisperModel(model_size, device="cpu", compute_type="int8")
+        _model = WhisperModel(
+            model_size,
+            device="cpu",
+            compute_type="int8",
+            cpu_threads=settings.whisper_cpu_threads if settings.whisper_cpu_threads > 0 else 0,
+        )
         logger.info("Whisper model '%s' loaded successfully.", model_size)
 
     except Exception as exc:
@@ -89,12 +97,13 @@ def load_whisper_model(model_size: str) -> None:
 # ---------------------------------------------------------------------------
 
 
-def transcribe(audio_path: str) -> dict:
+def transcribe(audio_path: str, quality: str = "fast") -> dict:
     """
     Transcribe the audio file at `audio_path` using the loaded WhisperModel.
 
     Args:
         audio_path: Absolute path to the audio file on disk.
+        quality: "fast" (beam_size=1) or "high" (beam_size=5).
 
     Returns:
         A dict with the following keys:
@@ -121,13 +130,18 @@ def transcribe(audio_path: str) -> dict:
             "processing began."
         )
 
-    logger.info("Transcribing '%s' …", audio_file.name)
+    logger.info("Transcribing '%s' (quality=%s) …", audio_file.name, quality)
+
+    # Determine beam size based on quality setting
+    beam_size = 5 if quality == "high" else 1
 
     try:
         segments_iter, info = _model.transcribe(
             audio_path,
-            beam_size=5,
+            beam_size=beam_size,
             language=None,  # auto-detect
+            vad_filter=True,          # skip silence — fewer tokens, faster
+            vad_parameters=dict(min_silence_duration_ms=500),
         )
 
         # Materialise the generator — transcription actually happens here.

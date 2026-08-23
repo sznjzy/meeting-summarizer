@@ -31,11 +31,15 @@ async function handleResponse(response) {
  * Upload an audio file and start processing.
  *
  * @param {File} file
+ * @param {string} quality
  * @returns {Promise<{meeting_id: number, status: string}>}
  */
-export async function uploadMeeting(file) {
+export async function uploadMeeting(file, quality) {
   const formData = new FormData();
-  formData.append("file", file);
+  formData.append('file', file);
+  if (quality) {
+    formData.append('quality', quality);
+  }
 
   const response = await fetch(`${API_BASE}/upload`, {
     method: "POST",

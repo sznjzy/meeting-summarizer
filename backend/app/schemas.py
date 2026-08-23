@@ -37,6 +37,7 @@ class SummaryResult(BaseModel):
     """Structured summary produced by the LLM (SPEC.md §12)."""
 
     meeting_title: str
+    key_discussion_points: list[str] = []
     decisions: list[str]
     action_items: list[ActionItem]
     open_questions: list[str]

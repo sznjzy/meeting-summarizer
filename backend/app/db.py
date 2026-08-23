@@ -22,7 +22,7 @@ from app.config import settings
 # from multiple threads. SQLAlchemy manages connection safety at the session level.
 engine = create_engine(
     settings.database_url,
-    connect_args={"check_same_thread": False},
+    connect_args={"check_same_thread": False, "timeout": 15},
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

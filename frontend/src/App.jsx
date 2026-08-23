@@ -22,9 +22,11 @@ function App() {
   const [meetingId, setMeetingId] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isDone, setIsDone] = useState(false);
+  const [processingConfig, setProcessingConfig] = useState({ quality: 'fast', duration: 0 });
 
-  const handleUploadStart = () => {
+  const handleUploadStart = (config) => {
     setMeetingId(null);
+    setProcessingConfig(config);
     setIsProcessing(true);
     setIsDone(false);
   };
@@ -65,6 +67,7 @@ function App() {
         {isProcessing && meetingId && (
           <ProcessingStatus
             meetingId={meetingId}
+            config={processingConfig}
             onComplete={handleProcessingComplete}
             onError={handleProcessingError}
           />

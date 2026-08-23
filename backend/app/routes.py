@@ -18,10 +18,14 @@ Application logic lives in processing.py, transcription.py, and llm.py.
 """
 
 import logging
+import os
 from pathlib import Path
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
+import aiofiles
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
 from sqlalchemy.orm import Session
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 
 from app.config import settings
 from app.db import get_db
@@ -41,6 +45,7 @@ from app.schemas import (
 
 logger = logging.getLogger(__name__)
 
+limiter = Limiter(key_func=get_remote_address)
 router = APIRouter(prefix="/api/meetings", tags=["meetings"])
 
 # Supported audio formats (SPEC.md §9).
@@ -120,9 +125,12 @@ def _meeting_to_detail(meeting: Meeting) -> MeetingDetailResponse:
 
 
 @router.post("/upload", response_model=MeetingUploadResponse, status_code=202)
+@limiter.limit("5/minute")
 async def upload_meeting(
+    request: Request,
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
+    quality: str = Form("fast"),
     db: Session = Depends(get_db),
 ) -> MeetingUploadResponse:
     """
@@ -141,24 +149,6 @@ async def upload_meeting(
             detail="Please upload a supported audio file (mp3, wav, m4a).",
         )
 
-    # --- Read content ---
-    # Reading into memory is acceptable for the assignment scope.
-    # The max_upload_bytes limit guards against extremely large files.
-    content = await file.read()
-
-    if len(content) == 0:
-        raise HTTPException(
-            status_code=400,
-            detail="The uploaded file is empty.",
-        )
-
-    if len(content) > settings.max_upload_bytes:
-        max_mb = settings.max_upload_bytes // (1024 * 1024)
-        raise HTTPException(
-            status_code=413,
-            detail=f"File too large. Maximum allowed size is {max_mb} MB.",
-        )
-
     # --- Sanitise filename (strip any directory components from the name) ---
     safe_name = Path(original_name).name
 
@@ -168,15 +158,38 @@ async def upload_meeting(
     db.commit()
     db.refresh(meeting)
 
-    # --- Save file to disk ---
-    # Include the meeting ID to avoid collisions between simultaneous uploads
-    # of files with the same name.
+    # --- Stream file to disk (Fixing Memory Exhaustion) ---
     UPLOADS_DIR.mkdir(exist_ok=True)
     disk_filename = f"{meeting.id}_{safe_name}"
     audio_path = UPLOADS_DIR / disk_filename
-
+    
+    total_size = 0
+    max_bytes = settings.max_upload_bytes
+    
     try:
-        audio_path.write_bytes(content)
+        async with aiofiles.open(audio_path, 'wb') as out_file:
+            while chunk := await file.read(1024 * 1024): # 1MB chunks
+                total_size += len(chunk)
+                if total_size > max_bytes:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"File too large. Maximum allowed size is {max_bytes // (1024 * 1024)} MB.",
+                    )
+                await out_file.write(chunk)
+                
+        if total_size == 0:
+            raise HTTPException(
+                status_code=400,
+                detail="The uploaded file is empty.",
+            )
+    except HTTPException:
+        # Re-raise HTTP exceptions (e.g. 413, 400) after cleaning up DB/file
+        db.delete(meeting)
+        db.commit()
+        if audio_path.exists():
+            os.remove(audio_path)
+        raise
+
     except OSError as exc:
         logger.error(
             "Failed to write uploaded file for meeting %d: %s", meeting.id, exc
@@ -184,6 +197,8 @@ async def upload_meeting(
         # Roll back the DB record so the ID is not orphaned.
         db.delete(meeting)
         db.commit()
+        if audio_path.exists():
+            os.remove(audio_path)
         raise HTTPException(
             status_code=500,
             detail="Failed to store the uploaded file. Please try again.",
@@ -193,7 +208,7 @@ async def upload_meeting(
         "Meeting %d created. File: %s (%d bytes).",
         meeting.id,
         audio_path,
-        len(content),
+        total_size,
     )
 
     # --- Start background processing ---
@@ -204,6 +219,7 @@ async def upload_meeting(
         run_processing_pipeline,
         meeting_id=meeting.id,
         audio_path=str(audio_path.resolve()),
+        quality=quality,
     )
 
     return MeetingUploadResponse(meeting_id=meeting.id, status="pending")

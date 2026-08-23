@@ -20,6 +20,8 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi.errors import RateLimitExceeded
+from slowapi import _rate_limit_exceeded_handler
 
 from app.config import settings
 from app.db import create_tables
@@ -45,6 +47,15 @@ async def lifespan(app: FastAPI):
         - Currently a no-op; cleanup added if required.
     """
     logger.info("Starting up Meeting Summarizer API…")
+
+    # Inject bundled ffmpeg into PATH so faster-whisper can decode MP3/M4A.
+    try:
+        import static_ffmpeg  # noqa: PLC0415
+        static_ffmpeg.add_paths()
+        import shutil  # noqa: PLC0415
+        logger.info("static-ffmpeg injected: %s", shutil.which("ffmpeg"))
+    except Exception as _ffmpeg_err:
+        logger.warning("static-ffmpeg not available: %s", _ffmpeg_err)
 
     # Ensure uploads directory exists.
     UPLOADS_DIR.mkdir(exist_ok=True)
@@ -92,8 +103,11 @@ app.add_middleware(
 
 from app.routes import (
     router,
+    limiter,
 )  # noqa: E402  (import after app creation avoids circular import)
 
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.include_router(router)
 
 

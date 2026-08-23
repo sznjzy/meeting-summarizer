@@ -29,7 +29,37 @@ If something is unresolved or ambiguous, place it under open_questions rather th
 
 Do not use outside knowledge.
 
-Return only valid JSON matching the requested schema."""
+Segments marked [LOW CONFIDENCE] in the transcript may be inaccurate due to poor audio quality. Do not base key decisions or action items solely on these segments.
+
+Return only valid JSON matching the requested schema.
+
+Example:
+Transcript:
+\"\"\"
+We agreed to launch the new feature by end of Q3. Sarah will handle the marketing copy. We still haven't decided on the pricing model.
+\"\"\"
+Output:
+{
+  "meeting_title": "Product Launch Planning",
+  "key_discussion_points": [
+    "Q3 feature launch timeline",
+    "Marketing copy ownership",
+    "Pricing model discussion"
+  ],
+  "decisions": [
+    "Launch the new feature by end of Q3"
+  ],
+  "action_items": [
+    {
+      "task": "Handle the marketing copy",
+      "owner": "Sarah",
+      "due_date": null
+    }
+  ],
+  "open_questions": [
+    "What pricing model should be used for the new feature?"
+  ]
+}"""
 
 SUMMARY_USER_PROMPT_TEMPLATE: str = """Analyze the following meeting transcript.
 
@@ -37,6 +67,7 @@ Return exactly this JSON structure:
 
 {{
   "meeting_title": "string",
+  "key_discussion_points": ["string"],
   "decisions": ["string"],
   "action_items": [
     {{
@@ -50,16 +81,18 @@ Return exactly this JSON structure:
 
 Rules:
 
-1. Decisions must be decisions actually made in the meeting.
-2. Action items must represent tasks actually assigned or explicitly committed to.
-3. Never invent an owner.
-4. Never invent a deadline.
-5. If no owner is mentioned, use null.
-6. If no due date is mentioned, use null.
-7. Unresolved or ambiguous points belong in open_questions.
-8. Do not add information from outside the transcript.
-9. Return only JSON.
-10. Do not wrap the JSON in markdown code fences.
+1. Key discussion points are the main topics talked about in the meeting (not necessarily decided upon).
+2. Decisions must be decisions actually made in the meeting.
+3. Action items must represent tasks actually assigned or explicitly committed to.
+4. Never invent an owner.
+5. Never invent a deadline.
+6. If no owner is mentioned, use null.
+7. If no due date is mentioned, use null.
+8. Unresolved or ambiguous points belong in open_questions.
+9. Do not add information from outside the transcript.
+10. Segments marked [LOW CONFIDENCE] may be inaccurate — do not make strong claims based solely on them.
+11. Return only JSON.
+12. Do not wrap the JSON in markdown code fences.
 
 Transcript:
 
@@ -69,6 +102,71 @@ Transcript:
 
 SUMMARY_RETRY_INSTRUCTION: str = """Your previous response was malformed.
 Ensure you return ONLY valid JSON matching the exact schema requested, with no markdown formatting, text explanations, or trailing commas."""
+
+# ---------------------------------------------------------------------------
+# Chunk summarization prompts  (used when transcript exceeds CHUNK_THRESHOLD_WORDS)
+# ---------------------------------------------------------------------------
+
+CHUNK_SUMMARY_SYSTEM_PROMPT: str = """You are a precise meeting-notes assistant summarizing one section of a longer meeting transcript.
+
+Extract all decisions, action items, key discussion points, and open questions that appear in this section.
+
+Only report information explicitly stated in this section.
+
+Do not invent facts, names, deadlines, or outcomes.
+
+Segments marked [LOW CONFIDENCE] may be inaccurate — do not make strong claims based solely on them.
+
+Return only valid JSON:
+
+{
+  "key_discussion_points": ["string"],
+  "decisions": ["string"],
+  "action_items": [
+    {
+      "task": "string",
+      "owner": "string or null",
+      "due_date": "string or null"
+    }
+  ],
+  "open_questions": ["string"]
+}"""
+
+CHUNK_SUMMARY_USER_PROMPT_TEMPLATE: str = """Transcript section:
+
+\"\"\"
+{chunk_text}
+\"\"\"
+
+Return ONLY valid JSON. No markdown, no text, no code fences."""
+
+MERGE_SUMMARY_SYSTEM_PROMPT: str = """You are a precise meeting-notes assistant.
+
+You will receive a series of partial summaries from different sections of the same meeting.
+
+Merge them into a single, deduplicated, coherent summary. Remove redundant items.
+
+Return only valid JSON:
+
+{
+  "meeting_title": "string",
+  "key_discussion_points": ["string"],
+  "decisions": ["string"],
+  "action_items": [
+    {
+      "task": "string",
+      "owner": "string or null",
+      "due_date": "string or null"
+    }
+  ],
+  "open_questions": ["string"]
+}"""
+
+MERGE_SUMMARY_USER_PROMPT_TEMPLATE: str = """Partial summaries from meeting sections:
+
+{partial_summaries_json}
+
+Merge these into one complete, deduplicated summary JSON. Return ONLY valid JSON. No markdown, no text, no code fences."""
 
 # ---------------------------------------------------------------------------
 # Verification / grounding prompts  (Phase 5)
@@ -104,4 +202,10 @@ Generated summary:
 
 \"\"\"
 {summary_json}
-\"\"\""""
+\"\"\"
+
+Return ONLY valid JSON. Do not include any explanation, reasoning, or markdown code fences."""
+
+VERIFICATION_RETRY_INSTRUCTION: str = """Your previous response was not valid JSON.
+Return ONLY a raw JSON object with keys 'fully_grounded' (boolean) and 'flagged_items' (array).
+No markdown, no text, no code fences. Just the JSON object."""

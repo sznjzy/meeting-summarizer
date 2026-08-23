@@ -9,3 +9,9 @@ python-multipart==0.0.20
 faster-whisper==1.1.1
 groq==1.6.0
 google-genai==2.18.1
+
+aiofiles==23.2.1
+pytest==8.1.1
+pytest-asyncio==0.23.6
+httpx>=0.28.1
+slowapi==0.1.9

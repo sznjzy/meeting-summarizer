@@ -82,7 +82,16 @@ export default function ResultsView({ meetingId }) {
 
       {summary && (
         <div className="card">
-          <h3>Decisions</h3>
+          {summary.key_discussion_points && summary.key_discussion_points.length > 0 && (
+            <>
+              <h3>Key Discussion Points</h3>
+              <ul>
+                {summary.key_discussion_points.map((point, idx) => <li key={idx}>{point}</li>)}
+              </ul>
+            </>
+          )}
+
+          <h3 className="mt-md">Decisions</h3>
           {summary.decisions && summary.decisions.length > 0 ? (
             <ul>
               {summary.decisions.map((dec, idx) => <li key={idx}>{dec}</li>)}
